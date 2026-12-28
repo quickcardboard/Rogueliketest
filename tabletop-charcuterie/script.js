@@ -70,7 +70,7 @@
   }, { rootMargin: '-45% 0px -54% 0px' });
   links.forEach((_, id) => spy.observe(document.getElementById(id)));
 
-  // Loose ingredients: each [data-drift] gets --s, its scroll offset in pixels.
+  // Hero platter and loose ingredients: each gets --s, its scroll offset in pixels.
   // The hero counts from the top of the page, the others from mid-screen.
   const header = document.querySelector('.site-header');
   const platter = document.querySelector('.platter');
@@ -86,7 +86,7 @@
     queued = false;
     header.classList.toggle('scrolled', scrollY > 8);
     if (calm.matches) return;
-    if (scrollY < innerHeight * 1.6) platter.style.setProperty('--s', Math.max(0, Math.round(scrollY)));
+    if (platter && scrollY < innerHeight * 1.6) platter.style.setProperty('--s', Math.max(0, Math.round(scrollY)));
     strays.forEach((s) => {
       const offset = Math.round(scrollY - s.home);
       if (Math.abs(offset) < innerHeight) s.el.style.setProperty('--s', offset);
@@ -98,14 +98,14 @@
   addEventListener('scroll', queue, { passive: true });
   new ResizeObserver(() => { measure(); queue(); }).observe(document.body);
   calm.addEventListener('change', () => {
-    if (calm.matches) document.querySelectorAll('[data-drift]').forEach((el) => el.style.removeProperty('--s'));
+    if (calm.matches) document.querySelectorAll('.platter, .stray').forEach((el) => el.style.removeProperty('--s'));
     queue();
   });
 
   // Reveal content as it arrives. Only what is still below the screen is armed.
   if (!calm.matches) {
     const kinds = {
-      rise: 'main h2, .product-head h3, .product > p, .facts, .lead, .grazing-intro p:not(.lead), .styles h3, .styles > p, .addons h3, .quotes figure, .story p:not(.lead), .order .actions',
+      rise: 'main h2, .product-head h3, .product > p:not(.price), .facts, .lead, .grazing-intro p:not(.lead), .styles h3, .styles > p, .addons h3, body:not(.layout-b) .quotes figure, .layout-b .quotes, .story p:not(.lead), .order .actions',
       photo: '.gallery, .mosaic img, .large > img, .addons img, .about img',
       slide: '.price-list li, tbody tr, details',
       pop: '.price',
