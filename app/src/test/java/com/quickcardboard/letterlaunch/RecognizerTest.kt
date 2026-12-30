@@ -12,8 +12,6 @@ class RecognizerTest {
     private val a = Keys.letter('A')
 
     private fun line(vararg xy: Int) = FloatArray(xy.size) { xy[it].toFloat() }
-    private fun decide(vararg strokes: Stroke, r: Recognizer = recognizer, apps: Map<String, String> = emptyMap()) =
-        Decider.decide(strokes.toList(), r, apps::get)
 
     private val drawnL = line(0, 0, 0, 100, 60, 100)
     private val drawnA = arrayOf(line(0, 100, 40, 0, 80, 100), line(15, 60, 65, 60))
@@ -42,9 +40,9 @@ class RecognizerTest {
     }
 
     @Test fun `degenerate input is ignored`() {
-        assertEquals(Decision.Unknown, decide())
-        assertEquals(Decision.Unknown, decide(line(5, 5)))
-        assertEquals(Decision.Unknown, decide(line(5, 5, 5, 5)))
+        assertTrue(recognizer.match(emptyList()).isEmpty())
+        assertTrue(recognizer.match(listOf(line(5, 5))).isEmpty())
+        assertTrue(recognizer.match(listOf(line(5, 5, 5, 5))).isEmpty())
     }
 
     @Test fun `swipes have a direction`() {
@@ -56,33 +54,11 @@ class RecognizerTest {
         assertNull("L", Recognizer.swipe(listOf(drawnL)))
     }
 
-    @Test fun `assigned letter launches and unassigned letter asks`() {
-        assertEquals(Decision.Launch(a, "app"), decide(*drawnA, apps = mapOf(a to "app")))
-        assertEquals(a, (decide(*drawnA) as Decision.Ask).keys.first())
-    }
-
-    @Test fun `downward line is a swipe when assigned and otherwise an I`() {
-        val i = Keys.letter('I'); val down = line(0, 0, 0, 100)
-        assertEquals(Decision.Ask(listOf(i)), decide(down))
-        assertEquals(Decision.Launch(i, "ink"), decide(down, apps = mapOf(i to "ink")))
-        assertEquals(
-            Decision.Launch(Keys.SWIPE_DOWN, "s"),
-            decide(down, apps = mapOf(i to "ink", Keys.SWIPE_DOWN to "s")),
-        )
-    }
-
-    @Test fun `near tie asks only when the rival opens a different app`() {
-        val shape = Recognizer.normalize(listOf(drawnL))!!
-        val r = Recognizer(listOf(Template("x", shape), Template("y", shape)))
-        assertTrue(decide(drawnL, r = r, apps = mapOf("x" to "1", "y" to "2")) is Decision.Ask)
-        assertTrue(decide(drawnL, r = r, apps = mapOf("x" to "1", "y" to "1")) is Decision.Launch)
-    }
-
     @Test fun `custom gesture is recognised alongside letters`() {
         val key = Keys.custom("star")
-        val r = Recognizer(letters + Template(key, Recognizer.normalize(listOf(star))!!, personal = true))
+        val r = Recognizer(letters + Template(key, Recognizer.normalize(listOf(star))!!, strokes = 1, personal = true))
         val wobbly = line(24, 97, 48, 3, 83, 96, 3, 38, 96, 31, 18, 99)
-        assertEquals(Decision.Launch(key, "app"), decide(wobbly, r = r, apps = mapOf(key to "app")))
+        assertEquals(key, r.match(listOf(wobbly)).first().key)
         assertEquals(a, r.match(drawnA.toList()).first().key)
     }
 }

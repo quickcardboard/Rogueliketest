@@ -1,22 +1,19 @@
 <resources>
     <string name="app_name">Letter Launch</string>
     <string name="pad_description">Drawing pad</string>
-    <string name="widget_description">A see-through pad. Draw a letter to open an app.</string>
+    <string name="widget_description">A see-through pad. Draw the first letters of an app to open it.</string>
     <string name="service_description">Lets you draw straight on the Letter Launch widget.\n\nWidgets can\'t follow a finger, so while your home screen is showing, this service looks for the Letter Launch widget and places an invisible drawing surface over it. It doesn\'t read, store or send anything else on your screen, and the app has no internet access.</string>
     <string name="step_aside">Drawing paused for 8 seconds so you can move or resize the widget</string>
-    <string name="not_recognised">Didn\'t recognise that. Try again.</string>
-    <string name="draw_hint">Draw a letter or gesture\nTap to close</string>
+    <string name="draw_hint">Draw the first letters of an app\nTap to close</string>
     <string name="swipe_up">Swipe up</string>
     <string name="swipe_down">Swipe down</string>
     <string name="swipe_left">Swipe left</string>
     <string name="swipe_right">Swipe right</string>
     <string name="search_apps">Search apps</string>
-    <string name="remember">Always open this app</string>
-    <string name="or">" or "</string>
     <string name="teach_progress">Draw “%1$s” your way\n%2$d of %3$d</string>
     <string name="teach_straight">Straight lines are already used for swipes. Try another shape.</string>
     <string name="teach_lookalike">This looks a lot like “%1$s”, so the two may get mixed up</string>
-    <string name="intro">Draw a letter to open an app. Letters without an app show every app starting with that letter.</string>
+    <string name="intro">Draw the first letters of an app’s name. Results appear as you draw, most used first, and the top one opens when you stop. Tap another result to open that instead, or tap empty space to cancel.</string>
     <string name="add_widget">Add widget to home screen</string>
     <string name="add_another">Add another widget</string>
     <string name="add_by_hand">Long-press your home screen, choose Widgets, then Letter Launch</string>
@@ -36,7 +33,6 @@
     <string name="draw_it">Draw it</string>
     <string name="swipes">Swipes</string>
     <string name="letters">Letters</string>
-    <string name="letters_note">Capitals and small letters both work.</string>
     <string name="none">No app</string>
     <string name="gone">App not installed</string>
     <string name="choose_app">Choose app</string>
@@ -44,4 +40,17 @@
     <string name="teach">Teach it my handwriting</string>
     <string name="forget">Forget my handwriting</string>
     <string name="delete">Delete gesture</string>
+    <string name="letters_note">Optional. An app chosen here comes first when you draw that single letter.</string>
+    <string name="widget">Widget</string>
+    <string name="home_set">Use as home screen</string>
+    <string name="home_change">Change home screen</string>
+    <string name="usage_off">Rank by phone-wide app use</string>
+    <string name="usage_on">Ranking by phone-wide app use</string>
+    <string name="usage_title">Rank by how often you use apps</string>
+    <string name="usage_why">Without this, only apps you open from Letter Launch count, so the order takes a while to settle. With usage access, it also counts how often you opened each app over the last few days. This stays on your phone.</string>
+    <string name="wait">Open the top app %1$.1f seconds after you lift your finger</string>
+    <string name="no_match">No match</string>
+    <string name="menu_apps">All apps</string>
+    <string name="menu_settings">Letter Launch settings</string>
+    <string name="menu_wallpaper">Wallpaper</string>
 </resources>

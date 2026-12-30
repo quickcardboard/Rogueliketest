@@ -62,12 +62,12 @@ def distance(a, b):
 
 
 def representatives(items):
-    """Greedy k-medoids: the PER_CASE samples that best cover all the others."""
+    """Greedy k-medoids: indices of the PER_CASE samples that best cover all the others."""
     d = np.array([[distance(a, b) for b in items] for a in items])
     covered, chosen = np.full(len(items), FAR), []
     for _ in range(PER_CASE):
         j = np.maximum(covered[:, None] - d, 0).sum(0).argmax()
-        chosen.append(items[j])
+        chosen.append(j)
         covered = np.minimum(covered, d[:, j])
     return chosen
 
@@ -76,9 +76,10 @@ def main(path):
     samples = load(path)
     blob = bytearray()
     for char in sorted({s[0] for s in samples}):
-        train = [normalize(s[2]) for s in samples if s[0] == char and s[1].startswith("trn")]
-        for t in representatives(train):
-            blob.append(ord(char.upper()))
+        train = [(normalize(s[2]), len(s[2])) for s in samples if s[0] == char and s[1].startswith("trn")]
+        for j in representatives([t for t, _ in train]):
+            t, strokes = train[j]
+            blob += bytes([ord(char.upper()), strokes])
             blob += np.rint(t * [254, 254, 127, 127]).astype(np.int8).tobytes()
     (ROOT / "main/res/raw/letters.bin").write_bytes(blob)
 

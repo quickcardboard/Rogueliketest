@@ -8,18 +8,19 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.TextView
 
-/** The see-through full-screen pad. */
+/** The see-through full-screen pad, for using the widget without the overlay. */
 class DrawActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        Apps.refresh(this)
         val hint = TextView(this).apply {
             setText(R.string.draw_hint)
             setTextColor(0xCCFFFFFF.toInt())
             textSize = 18f
             gravity = Gravity.CENTER
         }
-        val pad = DrawView(this).apply {
-            onDrawing = { if (Launcher.handle(this@DrawActivity, it)) finish() }
+        val pad = SearchPad(this).apply {
+            onOpened = ::finish
             onTap = ::finish
             onHold = ::finish
         }

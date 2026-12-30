@@ -2,6 +2,7 @@ package com.quickcardboard.letterlaunch
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.role.RoleManager
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.graphics.Typeface
@@ -14,6 +15,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -44,6 +46,11 @@ class MainActivity : Activity() {
         list.removeAllViews()
         text(R.string.app_name, 28f)
         text(R.string.intro)
+        button(if (isHome()) R.string.home_change else R.string.home_set, ::chooseHome)
+        button(if (Apps.canSeeUsage(this)) R.string.usage_on else R.string.usage_off, ::explainUsage)
+        waitSlider()
+
+        heading(R.string.widget)
         val hasWidget = AppWidgetManager.getInstance(this).getAppWidgetIds(PadWidget.component(this)).isNotEmpty()
         button(if (hasWidget) R.string.add_another else R.string.add_widget, ::addWidget)
         button(R.string.try_pad) { startActivity(Intent(this, DrawActivity::class.java)) }
@@ -68,6 +75,40 @@ class MainActivity : Activity() {
         heading(R.string.letters)
         text(R.string.letters_note)
         Keys.LETTERS.forEach(::row)
+    }
+
+    private fun waitSlider() {
+        val label = text(R.string.wait)
+        fun show() { label.text = getString(R.string.wait, store.waitMs / 1000f) }
+        show()
+        list.addView(SeekBar(this).apply {
+            max = 15
+            progress = store.waitMs / 100
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, value: Int, byUser: Boolean) {
+                    if (byUser) { store.waitMs = value * 100; show() }
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+            })
+        })
+    }
+
+    private fun isHome() = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
+
+    private fun chooseHome() {
+        if (isHome()) startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+        else startActivityForResult(getSystemService(RoleManager::class.java)
+            .createRequestRoleIntent(RoleManager.ROLE_HOME), 2)
+    }
+
+    private fun explainUsage() {
+        AlertDialog.Builder(this).setTitle(R.string.usage_title).setMessage(R.string.usage_why)
+            .setPositiveButton(R.string.open_settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun text(id: Int, size: Float = 15f) = TextView(this).apply {

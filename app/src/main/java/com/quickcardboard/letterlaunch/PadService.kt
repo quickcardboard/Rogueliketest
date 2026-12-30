@@ -24,15 +24,18 @@ import android.widget.Toast
 class PadService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val refresh = Runnable { place(findPad()) }
-    private lateinit var pad: DrawView
+    private lateinit var pad: SearchPad
     private var shownAt: Rect? = null
     private var pausedUntil = 0L
     private var home: String? = null
 
     override fun onServiceConnected() {
-        pad = DrawView(this).apply {
-            onDrawing = { Launcher.handle(this@PadService, it) }
-            onTap = { Launcher.start(this@PadService, Intent(this@PadService, DrawActivity::class.java)) }
+        Apps.refresh(this)
+        pad = SearchPad(this).apply {
+            onTap = {
+                startActivity(Intent(this@PadService, DrawActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             onHold = ::stepAside
         }
         schedule()
@@ -99,6 +102,7 @@ class PadService : AccessibilityService() {
         val wm = getSystemService(WindowManager::class.java)
         if (bounds == null) {
             wm.removeView(pad)
+            Apps.refresh(this)
         } else {
             val params = WindowManager.LayoutParams(
                 bounds.width(), bounds.height(), bounds.left, bounds.top,

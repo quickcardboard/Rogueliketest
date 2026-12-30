@@ -22,7 +22,7 @@ class TeachActivity : Activity() {
             title.text = getString(R.string.teach_progress, store.label(key), examples.size + 1, NEEDED)
         }
         progress()
-        val pad = DrawView(this).apply {
+        val pad = InkView(this).apply {
             background = GradientDrawable().apply { setColor(getColor(R.color.accent_dark)); cornerRadius = dp(28).toFloat() }
             onDrawing = { strokes ->
                 val points = Recognizer.normalize(strokes)
@@ -30,7 +30,7 @@ class TeachActivity : Activity() {
                     toast(getString(R.string.teach_straight))
                 } else {
                     if (examples.isEmpty()) warnIfTaken(store, key, strokes)
-                    examples += points
+                    examples += points + strokes.size.toFloat()
                     if (examples.size == NEEDED) {
                         store.teach(key, examples)
                         setResult(RESULT_OK, intent)

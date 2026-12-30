@@ -10,8 +10,8 @@ import kotlin.math.sqrt
 /** One pen-down to pen-up path, as x0, y0, x1, y1, ... */
 typealias Stroke = FloatArray
 
-/** A drawing reduced to [N] evenly spaced points, each stored as x, y, dx, dy. */
-class Template(val key: String, val points: FloatArray, val personal: Boolean = false)
+/** A drawing reduced to N evenly spaced points, each stored as x, y, dx, dy. [strokes] is 0 if unknown. */
+class Template(val key: String, val points: FloatArray, val strokes: Int = 0, val personal: Boolean = false)
 
 /** Lower [score] is a closer match. */
 data class Match(val key: String, val score: Float)
@@ -21,14 +21,16 @@ data class Match(val key: String, val score: Float)
  * with penalties for differing pen direction and drawing order. Position and size don't matter,
  * rotation does (so M and W stay different).
  */
-class Recognizer(private val templates: List<Template>) {
+open class Recognizer(private val templates: List<Template>) {
 
     /** Best score per key, best first; empty when nothing is close enough. */
-    fun match(strokes: List<Stroke>): List<Match> {
+    open fun match(strokes: List<Stroke>): List<Match> {
         val points = normalize(strokes) ?: return emptyList()
         val best = HashMap<String, Float>()
         for (t in templates) {
-            val d = distance(points, t.points) - if (t.personal) PERSONAL_BONUS else 0f
+            var d = distance(points, t.points)
+            if (t.personal) d -= PERSONAL_BONUS
+            if (t.strokes > 0) d += STROKE_COUNT * abs(t.strokes - strokes.size)
             if (d < (best[t.key] ?: REJECT)) best[t.key] = d
         }
         return best.map { Match(it.key, it.value) }.sortedBy { it.score }
@@ -37,10 +39,12 @@ class Recognizer(private val templates: List<Template>) {
     companion object {
         const val N = 32
         /** Drawings further than this from every template are "not recognised". */
-        const val REJECT = 0.25f
+        const val REJECT = 0.32f
         /** The user's own samples win near-ties against the built-in letters. */
         const val PERSONAL_BONUS = 0.02f
 
+        /** Cost of each stroke more or fewer than the example had. */
+        private const val STROKE_COUNT = 0.05f
         private const val UNDIRECTED = 0.5f
         private const val DIRECTED = 0.4f
         private const val ORDER = 0.6f
@@ -123,17 +127,18 @@ class Recognizer(private val templates: List<Template>) {
             return sum / (2 * N)
         }
 
-        /** Reads res/raw/letters.bin: per template, one letter byte then N x (x, y, dx, dy) signed bytes. */
+        /** Reads res/raw/letters.bin: per template, a letter byte, a stroke count, then N x (x, y, dx, dy) signed bytes. */
         fun readLetters(input: InputStream): List<Template> {
             val bytes = input.use { it.readBytes() }
-            val record = 1 + N * 4
+            val record = 2 + N * 4
             require(bytes.size % record == 0) { "Corrupt letter templates" }
             return List(bytes.size / record) { r ->
                 Template(
                     Keys.letter(bytes[r * record].toInt().toChar()),
                     FloatArray(N * 4) { i ->
-                        bytes[r * record + 1 + i] / if (i % 4 < 2) 254f else 127f
+                        bytes[r * record + 2 + i] / if (i % 4 < 2) 254f else 127f
                     },
+                    strokes = bytes[r * record + 1].toInt(),
                 )
             }
         }

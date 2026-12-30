@@ -2,10 +2,17 @@ package com.quickcardboard.letterlaunch
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -17,12 +24,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
-import kotlin.concurrent.thread
-
-class AppEntry(val label: String, val component: String)
-
-/** One tappable row; [key] is the drawing it answers, when choosing between several. */
-class AppRow(val app: AppEntry, val key: String, val note: String? = null)
+import java.util.concurrent.Executors
 
 object Apps {
     fun label(context: Context, component: String): String? = runCatching {
@@ -34,33 +36,78 @@ object Apps {
         context.packageManager.getActivityIcon(ComponentName.unflattenFromString(component)!!)
     }.getOrNull()
 
+    /** Every app that can be opened, as of the last [refresh]. */
+    @Volatile var all: List<SearchApp> = emptyList()
+        private set
+
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
     /** Reading every label is slow, so this happens off the main thread. */
-    fun load(activity: Activity, done: (List<AppEntry>) -> Unit) {
-        thread {
-            val pm = activity.packageManager
-            val apps = pm.queryIntentActivities(
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-                .map { AppEntry(it.loadLabel(pm).toString(),
-                    ComponentName(it.activityInfo.packageName, it.activityInfo.name).flattenToString()) }
-                .distinctBy { it.component }
+    fun refresh(context: Context, done: () -> Unit = {}) {
+        val app = context.applicationContext
+        val store = Store.get(app)
+        worker.execute {
+            val pm = app.packageManager
+            val opens = recentOpens(app)
+            all = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) to it.loadLabel(pm).toString() }
+                .distinctBy { it.first }
+                .map { (name, label) ->
+                    val id = name.flattenToString()
+                    SearchApp(label, id, maxOf(store.uses(id), opens[name.packageName] ?: 0f))
+                }
                 .sortedBy { it.label.lowercase() }
-            activity.runOnUiThread { if (!activity.isDestroyed) done(apps) }
+            main.post(done)
         }
     }
 
-    /** Apps with a word starting with [letter]; names that start with it come first. */
-    fun startingWith(apps: List<AppEntry>, letter: Char): List<AppEntry> = apps
-        .filter { a -> a.label.split(' ', '-', '.').any { it.startsWith(letter, ignoreCase = true) } }
-        .sortedBy { !it.label.startsWith(letter, ignoreCase = true) }
+    fun open(context: Context, component: String): Boolean {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .setComponent(ComponentName.unflattenFromString(component))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            return false // Uninstalled a moment ago.
+        } catch (_: SecurityException) {
+            return false
+        }
+        Store.get(context).countUse(component)
+        return true
+    }
 
-    fun pick(activity: Activity, title: String, onPick: (AppEntry) -> Unit) = load(activity) { apps ->
-        val adapter = AppAdapter(activity).apply { rows = apps.map { AppRow(it, "") } }
+    fun canSeeUsage(context: Context) = context.getSystemService(AppOpsManager::class.java)
+        .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) ==
+        AppOpsManager.MODE_ALLOWED
+
+    /** Times each package was switched to lately, if the user lets us see. Android keeps a few days. */
+    private fun recentOpens(context: Context): Map<String, Float> {
+        if (!canSeeUsage(context)) return emptyMap()
+        val now = System.currentTimeMillis()
+        val events = context.getSystemService(UsageStatsManager::class.java)
+            .queryEvents(now - 10 * 86_400_000L, now) ?: return emptyMap()
+        val opens = HashMap<String, Float>()
+        val event = UsageEvents.Event()
+        var last = ""
+        while (events.getNextEvent(event)) {
+            if (event.eventType != UsageEvents.Event.ACTIVITY_RESUMED || event.packageName == last) continue
+            last = event.packageName
+            opens.merge(last, 1f, Float::plus)
+        }
+        return opens
+    }
+
+    fun pick(activity: Activity, title: String, onPick: (SearchApp) -> Unit) = refresh(activity) {
+        if (activity.isDestroyed) return@refresh
+        val apps = all
+        val adapter = AppAdapter(activity).apply { rows = apps }
         val search = EditText(activity).apply {
             setHint(R.string.search_apps)
             isSingleLine = true
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable) {
-                    adapter.rows = apps.filter { it.label.contains(s.trim(), true) }.map { AppRow(it, "") }
+                    adapter.rows = apps.filter { it.label.contains(s.trim(), true) }
                 }
                 override fun beforeTextChanged(s: CharSequence, a: Int, b: Int, c: Int) = Unit
                 override fun onTextChanged(s: CharSequence, a: Int, b: Int, c: Int) = Unit
@@ -76,12 +123,12 @@ object Apps {
                 addView(list)
             })
             .setNegativeButton(android.R.string.cancel, null).show()
-        list.setOnItemClickListener { _, _, i, _ -> dialog.dismiss(); onPick(adapter.rows[i].app) }
+        list.setOnItemClickListener { _, _, i, _ -> dialog.dismiss(); onPick(adapter.rows[i]) }
     }
 }
 
 class AppAdapter(private val context: Context) : BaseAdapter() {
-    var rows: List<AppRow> = emptyList()
+    var rows: List<SearchApp> = emptyList()
         set(value) { field = value; notifyDataSetChanged() }
 
     override fun getCount() = rows.size
@@ -98,8 +145,8 @@ class AppAdapter(private val context: Context) : BaseAdapter() {
             })
         }
         val row = rows[i]
-        (view.getChildAt(0) as ImageView).setImageDrawable(Apps.icon(context, row.app.component))
-        (view.getChildAt(1) as TextView).text = listOfNotNull(row.app.label, row.note).joinToString("  ·  ")
+        (view.getChildAt(0) as ImageView).setImageDrawable(Apps.icon(context, row.component))
+        (view.getChildAt(1) as TextView).text = row.label
         return view
     }
 }
