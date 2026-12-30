@@ -1,0 +1,5 @@
+<resources>
+    <color name="accent">#3F51B5</color>
+    <color name="accent_dark">#303F9F</color>
+    <color name="surface">#FFFFFF</color>
+</resources>
